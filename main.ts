@@ -1,43 +1,61 @@
-// Review of Being Human — one disappointed customer's verdict.
+// One disappointed customer reviews the human product.
 //
-// A single-sentence product review of being human, closing with a star
-// rating. The joke is built on a human-specific design flaw: a jaw too
-// small for the wisdom teeth it ships with, so the customer pays for
-// the recall while support (mother) calls prayer the warranty.
+// The maintenance was done faithfully (daily flossing for 32 years),
+// yet the jaw shipped too small for its own wisdom teeth, so the
+// dentist had to recall four of them — and support, in the form of
+// mother, insists prayer is the warranty. One star out of five.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const REVIEW =
-  "I flossed daily for 32 human years, my dentist recalled 4 wisdom teeth my jaw never ordered, and my mother called prayer the warranty: ★☆☆☆☆.";
+const SETUP =
+  "I flossed daily for 32 human years, my dentist recalled 4 wisdom teeth my jaw never ordered, and my mother called prayer the warranty";
+const PUNCH = ": ★☆☆☆☆.";
+const REVIEW = `${SETUP}${PUNCH}`;
 
-// Gate guard: fail loudly rather than ship an invalid entry.
-// Rules: 1-180 characters, a single sentence, 25 words or fewer,
-// closing with a star rating of one to five stars.
-function checkGate(text: string): void {
-  const chars = [...text].length;
-  if (chars < 1 || chars > 180) {
-    throw new Error(`gate: ${chars} characters, outside 1-180`);
+// Gate guard, extracted so the checks read as one named rule set:
+// 1-180 characters, at most 25 words, exactly one sentence, and a
+// five-glyph star rating closing the line. Fail loudly, ship nothing
+// invalid.
+function assertWithinGate(candidate: string): void {
+  const totalChars = [...candidate].length;
+  if (totalChars < 1 || totalChars > 180) {
+    throw new Error(`gate: ${totalChars} chars, allowed range is 1-180`);
   }
-  if (text.trim().length === 0) {
-    throw new Error("gate: text is only white space");
+  if (candidate.trim().length === 0) {
+    throw new Error("gate: candidate is blank");
   }
-  const words = text.trim().split(/\s+/).length;
-  if (words > 25) {
-    throw new Error(`gate: ${words} words, over the 25-word limit`);
+  const totalWords = candidate.trim().split(/\s+/).length;
+  if (totalWords > 25) {
+    throw new Error(`gate: ${totalWords} words exceeds the 25-word cap`);
   }
-  const sentenceEnders = text.match(/[.!?]/g) ?? [];
-  if (sentenceEnders.length !== 1 || !text.endsWith(".")) {
-    throw new Error("gate: not a single sentence ending in a full stop");
+  const terminators = candidate.match(/[.!?]/g) ?? [];
+  if (terminators.length !== 1 || !candidate.endsWith(".")) {
+    throw new Error("gate: expected one sentence with a final period");
   }
-  if (!/[★☆]{5}\.$/.test(text)) {
-    throw new Error("gate: does not close with a five-star-scale rating");
+  if (!/[★☆]{5}\.$/.test(candidate)) {
+    throw new Error("gate: missing closing star rating");
   }
 }
 
-checkGate(REVIEW);
+assertWithinGate(REVIEW);
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), REVIEW, "utf8");
+// Emit the entry file into the harness output directory and echo the
+// review so the run log shows exactly what was shipped.
+function writeAndVerify(text: string): string {
+  const targetDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  mkdirSync(targetDir, { recursive: true });
+  const targetPath = join(targetDir, "entry.txt");
+  writeFileSync(targetPath, text, "utf8");
+  const readBack = readFileSync(targetPath, "utf8");
+  if (readBack !== text) {
+    throw new Error("verify: entry.txt on disk differs from the review");
+  }
+  if ([...readBack].length !== [...text].length) {
+    throw new Error("verify: entry.txt length changed during write");
+  }
+  return targetPath;
+}
+
+writeAndVerify(REVIEW);
 console.log(REVIEW);
